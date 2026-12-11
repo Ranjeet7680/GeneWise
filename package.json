@@ -10,6 +10,9 @@
     "build": "npm run build --workspace=apps/web",
     "start": "npm run start --workspace=apps/web",
     "test": "npm run test --workspace=apps/web",
-    "lint": "npm run lint --workspace=apps/web"
+    "lint": "npm run lint --workspace=apps/web",
+    "whatsapp:install": "npm install --prefix services/whatsapp-business-jaspers-market",
+    "whatsapp:dev": "npm start --prefix services/whatsapp-business-jaspers-market",
+    "whatsapp:test": "npm test --prefix services/whatsapp-business-jaspers-market"
   }
 }

@@ -108,6 +108,31 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
     expect(savedUser.phone_verified).toBe(true);
   });
 
+  it("supports WhatsApp Business Cloud API OTP delivery channel toggle and displays WhatsApp OTP banner", async () => {
+    render(
+      <AuthProvider>
+        <AuthPortal initialTab="login" />
+      </AuthProvider>
+    );
+
+    const whatsappBtn = screen.getByRole("button", { name: /WhatsApp OTP/i });
+    const smsBtn = screen.getByRole("button", { name: /SMS OTP/i });
+    expect(whatsappBtn).toBeInTheDocument();
+    expect(smsBtn).toBeInTheDocument();
+
+    fireEvent.click(whatsappBtn);
+    expect(screen.getByText(/Meta Cloud API Ready/i)).toBeInTheDocument();
+
+    // Disable auto-fill so we can verify WhatsApp banner before redirect
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /Send 6-Digit OTP Code/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/WhatsApp OTP:/i)).toBeInTheDocument();
+      expect(screen.getByText(/Gateway: WhatsApp Business Cloud API/i)).toBeInTheDocument();
+    });
+  });
+
   it("validates mandatory ethical checkboxes on Create Account and allows full signup to /dashboard", async () => {
     setMockPathname("/register");
 

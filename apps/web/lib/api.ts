@@ -257,10 +257,24 @@ class ApiClient {
 
     if (endpoint === "/auth/otp/send") {
       const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      const channel = String(body.channel || "whatsapp").toLowerCase();
+      const digits = String(body.phone || "").replace(/\D/g, "");
+      const ccDigits = String(body.country_code || "+1").replace(/\D/g, "");
+      const normalizedPhone = digits.startsWith(ccDigits) ? digits : `${ccDigits}${digits}`;
       return {
-        message: "Clinical authentication OTP dispatched via encrypted SMS gateway.",
+        message:
+          channel === "whatsapp"
+            ? "6-digit OTP dispatched via WhatsApp Cloud API Gateway (Jasper's Market)."
+            : "Clinical authentication OTP dispatched via encrypted SMS gateway.",
         otp_preview: generatedOtp,
         expires_in: 300,
+        channel,
+        delivery_mode: `local_${channel}_fallback`,
+        whatsapp_message_id: channel === "whatsapp" ? `wamid.local.${Date.now()}` : null,
+        whatsapp_deep_link:
+          channel === "whatsapp" && normalizedPhone
+            ? `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(`VERIFY ${generatedOtp}`)}`
+            : null,
       } as unknown as T;
     }
 
@@ -3071,16 +3085,39 @@ class ApiClient {
     return res;
   }
 
-  async sendPhoneOTP(data: { phone: string; country_code?: string }): Promise<{ message: string; otp_preview: string; expires_in: number }> {
-    return this.request<{ message: string; otp_preview: string; expires_in: number }>("/auth/otp/send", {
+  async sendPhoneOTP(data: {
+    phone: string;
+    country_code?: string;
+    channel?: "whatsapp" | "sms";
+    purpose?: string;
+  }): Promise<{
+    message: string;
+    otp_preview?: string | null;
+    expires_in: number;
+    channel?: string;
+    delivery_mode?: string;
+    whatsapp_message_id?: string | null;
+    whatsapp_deep_link?: string | null;
+  }> {
+    return this.request<{
+      message: string;
+      otp_preview?: string | null;
+      expires_in: number;
+      channel?: string;
+      delivery_mode?: string;
+      whatsapp_message_id?: string | null;
+      whatsapp_deep_link?: string | null;
+    }>("/auth/otp/send", {
       method: "POST",
-      body: JSON.stringify(data),
+      body: JSON.stringify({ channel: "whatsapp", ...data }),
     });
   }
 
   async verifyPhoneOTP(data: {
     phone: string;
     otp: string;
+    country_code?: string;
+    channel?: "whatsapp" | "sms";
     full_name?: string;
     role?: string;
     specialty?: string;

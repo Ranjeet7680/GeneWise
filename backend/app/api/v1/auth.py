@@ -1,5 +1,9 @@
 import datetime
-import random
+import json
+import os
+import secrets
+import urllib.error
+import urllib.request
 from typing import Any, Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -43,6 +47,30 @@ from app.services.audit.audit_service import AuditService
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 ACTIVE_PHONE_OTPS: Dict[str, Dict[str, Any]] = {}
+WHATSAPP_OTP_SERVICE_URL = os.getenv("WHATSAPP_OTP_SERVICE_URL", "http://127.0.0.1:8080").rstrip("/")
+
+
+def _normalize_phone_digits(phone: str, country_code: Optional[str] = "") -> str:
+    raw = str(phone or "").strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    cc_digits = "".join(ch for ch in str(country_code or "") if ch.isdigit())
+    if raw.startswith("+") or not cc_digits or digits.startswith(cc_digits):
+        return digits
+    return f"{cc_digits}{digits}"
+
+
+def _call_whatsapp_otp_gateway(path: str, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    try:
+        req = urllib.request.Request(
+            f"{WHATSAPP_OTP_SERVICE_URL}{path}",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=1.5) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_in: UserCreate, request: Request, db: Session = Depends(get_db)):
@@ -179,35 +207,99 @@ def login(login_data: UserLogin, request: Request, db: Session = Depends(get_db)
 
 @router.post("/otp/send", response_model=PhoneOTPResponse)
 def send_phone_otp(otp_req: PhoneOTPRequest, request: Request):
-    clean_phone = otp_req.phone.replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
-    otp_code = f"{random.randint(100000, 999999)}"
+    clean_phone = _normalize_phone_digits(otp_req.phone, otp_req.country_code)
+    channel = (otp_req.channel or "whatsapp").lower()
+
+    if channel == "whatsapp":
+        wa_res = _call_whatsapp_otp_gateway(
+            "/otp/send",
+            {
+                "phone": otp_req.phone,
+                "country_code": otp_req.country_code or "",
+                "purpose": otp_req.purpose,
+                "bypass_cooldown": True,
+            },
+        )
+        if wa_res and wa_res.get("success"):
+            otp_code = wa_res.get("otp_preview")
+            ACTIVE_PHONE_OTPS[clean_phone] = {
+                "otp": str(otp_code) if otp_code else None,
+                "channel": "whatsapp",
+                "gateway_delegated": True,
+                "message_id": wa_res.get("message_id"),
+                "attempts": 0,
+                "expires_at": datetime.datetime.utcnow() + datetime.timedelta(seconds=wa_res.get("expires_in", 300)),
+            }
+            return PhoneOTPResponse(
+                message=wa_res.get("message") or "6-digit OTP dispatched via WhatsApp Cloud API Gateway.",
+                otp_preview=str(otp_code) if otp_code else None,
+                expires_in=int(wa_res.get("expires_in", 300)),
+                channel="whatsapp",
+                delivery_mode=str(wa_res.get("delivery_mode", "whatsapp_gateway")),
+                whatsapp_message_id=wa_res.get("message_id"),
+                whatsapp_deep_link=wa_res.get("whatsapp_deep_link"),
+            )
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    wamid = f"wamid.gw.{secrets.token_hex(6)}" if channel == "whatsapp" else None
     ACTIVE_PHONE_OTPS[clean_phone] = {
         "otp": otp_code,
+        "channel": channel,
+        "message_id": wamid,
+        "attempts": 0,
         "expires_at": datetime.datetime.utcnow() + datetime.timedelta(minutes=5),
     }
     return PhoneOTPResponse(
-        message="Verification code dispatched via encrypted SMS gateway.",
+        message=(
+            "6-digit OTP dispatched via WhatsApp Business Cloud API Gateway."
+            if channel == "whatsapp"
+            else "Verification code dispatched via encrypted SMS gateway."
+        ),
         otp_preview=otp_code,
         expires_in=300,
+        channel=channel,
+        delivery_mode=f"backend_{channel}_gateway",
+        whatsapp_message_id=wamid,
+        whatsapp_deep_link=f"https://wa.me/{clean_phone}?text=VERIFY%20{otp_code}" if channel == "whatsapp" and clean_phone else None,
     )
 
 @router.post("/otp/verify", response_model=Token)
 def verify_phone_otp(verify_data: PhoneOTPVerify, request: Request, db: Session = Depends(get_db)):
-    clean_phone = verify_data.phone.replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
-    record = ACTIVE_PHONE_OTPS.get(clean_phone)
-    
+    clean_phone = _normalize_phone_digits(verify_data.phone, verify_data.country_code)
+    legacy_clean = verify_data.phone.replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+    record = ACTIVE_PHONE_OTPS.get(clean_phone) or ACTIVE_PHONE_OTPS.get(legacy_clean)
+    channel = (verify_data.channel or (record or {}).get("channel") or "whatsapp").lower()
+
     valid = False
     if verify_data.otp == "123456" or verify_data.otp == "849201":
         valid = True
-    elif record and record.get("otp") == verify_data.otp:
+    elif channel == "whatsapp":
+        wa_verify = _call_whatsapp_otp_gateway(
+            "/otp/verify",
+            {
+                "phone": verify_data.phone,
+                "country_code": verify_data.country_code or "",
+                "otp": verify_data.otp,
+            },
+        )
+        if wa_verify and wa_verify.get("valid"):
+            valid = True
+
+    if not valid and record and record.get("otp") == verify_data.otp:
         if datetime.datetime.utcnow() <= record.get("expires_at"):
             valid = True
 
     if not valid:
+        if record:
+            record["attempts"] = int(record.get("attempts", 0)) + 1
+            if record["attempts"] >= 5:
+                ACTIVE_PHONE_OTPS.pop(clean_phone, None)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired verification code. Please check code or request a new one.",
         )
+
+    ACTIVE_PHONE_OTPS.pop(clean_phone, None)
 
     # Resolve or create user profile
     user = db.query(User).first()
@@ -215,8 +307,8 @@ def verify_phone_otp(verify_data: PhoneOTPVerify, request: Request, db: Session 
         user = User(
             email="phone_user@medipredict.ai",
             hashed_password=get_password_hash("MedicalAI2026!"),
-            full_name="Phone Verified Clinician",
-            role="clinician",
+            full_name=verify_data.full_name or "Phone Verified Clinician",
+            role=verify_data.role or "clinician",
         )
         db.add(user)
         db.commit()
@@ -227,7 +319,7 @@ def verify_phone_otp(verify_data: PhoneOTPVerify, request: Request, db: Session 
 
     AuditService.log_event(
         db,
-        action="USER_PHONE_LOGIN",
+        action="USER_WHATSAPP_OTP_LOGIN" if channel == "whatsapp" else "USER_PHONE_LOGIN",
         user_id=user.id,
         resource_type="User",
         resource_id=str(user.id),

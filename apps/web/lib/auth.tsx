@@ -24,6 +24,8 @@ export interface PhoneLoginMeta extends AuthActionOptions {
   full_name?: string;
   role?: "clinician" | "patient" | "admin";
   specialty?: string;
+  country_code?: string;
+  channel?: "whatsapp" | "sms";
 }
 
 export interface AuthContextType {
@@ -212,6 +214,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await api.verifyPhoneOTP({
         phone,
         otp,
+        country_code: meta?.country_code,
+        channel: meta?.channel,
         full_name: meta?.full_name,
         role: meta?.role,
         specialty: meta?.specialty,

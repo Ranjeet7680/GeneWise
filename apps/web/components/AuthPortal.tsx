@@ -129,6 +129,9 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
 
   // Phone & OTP States (Login Mode)
   const [loginMethod, setLoginMethod] = useState<"phone" | "password">("phone");
+  const [otpChannel, setOtpChannel] = useState<"whatsapp" | "sms">("whatsapp");
+  const [whatsappMessageId, setWhatsappMessageId] = useState<string | null>(null);
+  const [whatsappDeepLink, setWhatsappDeepLink] = useState<string | null>(null);
   const [phoneDisplayName, setPhoneDisplayName] = useState("");
   const [countryCode, setCountryCode] = useState("+1");
   const [phoneNumber, setPhoneNumber] = useState("(555) 019-2834");
@@ -136,6 +139,7 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
   const [autoFillEnabled, setAutoFillEnabled] = useState(true);
   const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [receivedOtp, setReceivedOtp] = useState<string>("772419");
+  const [isLiveWhatsAppDelivery, setIsLiveWhatsAppDelivery] = useState(false);
   const [showSmsBanner, setShowSmsBanner] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [otpExpiresIn, setOtpExpiresIn] = useState(300);
@@ -231,14 +235,23 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
 
     try {
       let generatedCode = "772419";
+      let isLiveDelivery = false;
+      let msgId: string | null = null;
+      let deepLink: string | null = null;
       try {
         const res = await api.sendPhoneOTP({
           phone: `${countryCode} ${phoneNumber}`,
           country_code: countryCode,
+          channel: otpChannel,
         });
         if (res?.otp_preview && /^\d{6}$/.test(res.otp_preview)) {
           generatedCode = res.otp_preview;
+        } else if (res?.delivery_mode === "live_whatsapp_cloud_api") {
+          isLiveDelivery = true;
+          generatedCode = "";
         }
+        msgId = res?.whatsapp_message_id || null;
+        deepLink = res?.whatsapp_deep_link || null;
       } catch {
         const isAdmin = phoneNumber.includes("1234") || selectedRole === "admin";
         const isPatient = phoneNumber.includes("8822") || selectedRole === "patient";
@@ -247,13 +260,16 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
 
       await new Promise((r) => setTimeout(r, 420));
       setReceivedOtp(generatedCode);
+      setIsLiveWhatsAppDelivery(isLiveDelivery);
+      setWhatsappMessageId(msgId);
+      setWhatsappDeepLink(deepLink);
       setPhoneStep("otp");
       setShowSmsBanner(true);
       setResendCooldown(30);
       setOtpExpiresIn(300);
 
       scheduleTimeout(() => {
-        if (autoFillEnabled) {
+        if (autoFillEnabled && generatedCode && !isLiveDelivery) {
           triggerOtpAutofill(generatedCode);
         } else {
           otpInputRefs.current[0]?.focus();
@@ -298,7 +314,7 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
       return;
     }
 
-    if (receivedOtp && code !== receivedOtp && code !== "123456") {
+    if (!isLiveWhatsAppDelivery && receivedOtp && code !== receivedOtp && code !== "123456") {
       sound.playAlert();
       setOtpShake(true);
       setError(`Verification code mismatch. Check the SMS banner (${receivedOtp}) or tap Auto-Fill.`);
@@ -308,7 +324,9 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
 
     setIsLoading(true);
     setError(null);
-    setIsSuccess(true);
+    if (!isLiveWhatsAppDelivery) {
+      setIsSuccess(true);
+    }
 
     try {
       const fullPhone = `${countryCode} ${phoneNumber.trim()}`;
@@ -317,9 +335,12 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
         full_name: phoneDisplayName.trim() || undefined,
         role: selectedRole,
         specialty: preset.specialty,
+        country_code: countryCode,
+        channel: otpChannel,
         skipRedirect: true,
       });
 
+      setIsSuccess(true);
       sound.playSuccess();
       launchDashboardTransition({
         mode: "phone",
@@ -330,6 +351,20 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
         avatarColor: verifiedUser.avatar_color,
       });
     } catch (err: any) {
+      const errMsg = String(err?.message || "");
+      const isExplicitOtpRejection =
+        isLiveWhatsAppDelivery ||
+        /invalid|expired|mismatch|maximum|attempts|verification code/i.test(errMsg);
+
+      if (isExplicitOtpRejection) {
+        sound.playAlert();
+        setIsSuccess(false);
+        setOtpShake(true);
+        setError(errMsg || "Invalid or expired OTP verification code. Please check WhatsApp and try again.");
+        scheduleTimeout(() => setOtpShake(false), 550);
+        return;
+      }
+
       try {
         const loggedResult = await login(email || "demo@medipredict.ai", "MedicalAI2026!", {
           skipRedirect: true,
@@ -340,6 +375,7 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
           return;
         }
         const loggedUser = loggedResult as any;
+        setIsSuccess(true);
         sound.playSuccess();
         launchDashboardTransition({
           mode: "phone",
@@ -956,6 +992,50 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
 
                       {phoneStep === "phone" ? (
                         <form onSubmit={handleSendOtp} className="space-y-3.5 animate-in fade-in">
+                          {/* Delivery Channel Selector: WhatsApp Cloud API vs Encrypted SMS */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground">
+                                OTP DELIVERY CHANNEL
+                              </label>
+                              <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-300">
+                                {otpChannel === "whatsapp" ? "Meta Cloud API Ready" : "Encrypted Carrier SMS"}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-low dark:bg-[#0c181d] border border-border/80">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  setOtpChannel("whatsapp");
+                                }}
+                                className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                                  otpChannel === "whatsapp"
+                                    ? "bg-emerald-600 text-white shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>WhatsApp OTP</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  setOtpChannel("sms");
+                                }}
+                                className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                                  otpChannel === "sms"
+                                    ? "bg-[#004d47] text-white shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <Smartphone className="w-3.5 h-3.5" />
+                                <span>SMS OTP</span>
+                              </button>
+                            </div>
+                          </div>
+
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
                               <label className="font-bold text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -1054,45 +1134,77 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
                         </form>
                       ) : (
                         <div className="space-y-4 animate-in fade-in">
-                          {/* SMS Dispatched Notification Banner */}
+                          {/* OTP Dispatched Notification Banner */}
                           {showSmsBanner && (
-                            <div className="animate-sms-drop p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-500/30 text-teal-900 dark:text-teal-200 text-xs flex flex-wrap items-center justify-between gap-2 shadow-2xs">
-                              <div className="flex items-center gap-2">
-                                <MessageSquare className="w-4 h-4 text-teal-600 shrink-0" />
-                                <span>
-                                  SMS OTP:{" "}
-                                  <strong className="font-mono text-sm tracking-wider text-teal-700 dark:text-teal-300">
-                                    {receivedOtp}
-                                  </strong>
-                                </span>
+                            <div className={`animate-sms-drop p-3.5 rounded-2xl border text-xs space-y-2 shadow-2xs ${
+                              otpChannel === "whatsapp"
+                                ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/35 text-emerald-950 dark:text-emerald-200"
+                                : "bg-teal-50 dark:bg-teal-950/40 border-teal-500/30 text-teal-900 dark:text-teal-200"
+                            }`}>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <MessageSquare className={`w-4 h-4 shrink-0 ${otpChannel === "whatsapp" ? "text-emerald-600" : "text-teal-600"}`} />
+                                  <span>
+                                    {otpChannel === "whatsapp" ? "WhatsApp OTP:" : "SMS OTP:"}{" "}
+                                    {isLiveWhatsAppDelivery || !receivedOtp ? (
+                                      <strong className="font-semibold text-emerald-700 dark:text-emerald-300">
+                                        Sent to your WhatsApp
+                                      </strong>
+                                    ) : (
+                                      <strong className="font-mono text-sm tracking-wider text-teal-700 dark:text-teal-300">
+                                        {receivedOtp}
+                                      </strong>
+                                    )}
+                                  </span>
+                                </div>
+                                {!isLiveWhatsAppDelivery && receivedOtp && (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => triggerOtpAutofill(receivedOtp)}
+                                    className="px-2.5 py-1 rounded-md bg-teal-600 text-white text-[10px] font-bold hover:bg-teal-700 transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
+                                  >
+                                    <Sparkles className="w-3 h-3" />
+                                    <span>Auto-Fill</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={handleCopyOtp}
+                                    className="px-2 py-1 rounded-md border border-border bg-white dark:bg-slate-800 text-[10px] font-medium hover:bg-muted inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    {copiedCode ? (
+                                      <>
+                                        <Check className="w-3 h-3 text-emerald-500" />
+                                        <span>Copied</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3 h-3" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                                )}
                               </div>
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => triggerOtpAutofill(receivedOtp)}
-                                  className="px-2.5 py-1 rounded-md bg-teal-600 text-white text-[10px] font-bold hover:bg-teal-700 transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
-                                >
-                                  <Sparkles className="w-3 h-3" />
-                                  <span>Auto-Fill</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={handleCopyOtp}
-                                  className="px-2 py-1 rounded-md border border-border bg-white dark:bg-slate-800 text-[10px] font-medium hover:bg-muted inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                  {copiedCode ? (
-                                    <>
-                                      <Check className="w-3 h-3 text-emerald-500" />
-                                      <span>Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-3 h-3" />
-                                      <span>Copy</span>
-                                    </>
+                              {otpChannel === "whatsapp" && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-emerald-500/20 text-[10px] text-emerald-800 dark:text-emerald-300">
+                                  <span className="font-mono truncate">
+                                    Gateway: WhatsApp Business Cloud API{whatsappMessageId ? ` • ${whatsappMessageId}` : ""}
+                                  </span>
+                                  {whatsappDeepLink && (
+                                    <a
+                                      href={whatsappDeepLink}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-semibold underline inline-flex items-center gap-1 hover:opacity-80"
+                                    >
+                                      <span>Open WhatsApp</span>
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                    </a>
                                   )}
-                                </button>
-                              </div>
+                                </div>
+                              )}
                             </div>
                           )}
 

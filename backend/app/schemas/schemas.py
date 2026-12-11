@@ -49,15 +49,26 @@ class PasswordResetConfirm(BaseModel):
 class PhoneOTPRequest(BaseModel):
     phone: str
     country_code: Optional[str] = "+1"
+    channel: str = "whatsapp"
+    purpose: str = "login"
 
 class PhoneOTPResponse(BaseModel):
     message: str
-    otp_preview: str
+    otp_preview: Optional[str] = None
     expires_in: int = 300
+    channel: str = "whatsapp"
+    delivery_mode: str = "sandbox_whatsapp"
+    whatsapp_message_id: Optional[str] = None
+    whatsapp_deep_link: Optional[str] = None
 
 class PhoneOTPVerify(BaseModel):
     phone: str
     otp: str
+    country_code: Optional[str] = "+1"
+    channel: str = "whatsapp"
+    full_name: Optional[str] = None
+    role: Optional[str] = None
+    specialty: Optional[str] = None
 
 # --- Security Architecture v2.0 Schemas ---
 class MFAEnrollResponse(BaseModel):

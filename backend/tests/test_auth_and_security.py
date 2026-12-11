@@ -90,3 +90,38 @@ def test_idor_protection(client):
     # User B attempts to delete User A's report
     idor_delete = client.delete(f"/api/v1/reports/{report_id}", headers=headers_b)
     assert idor_delete.status_code == 403, "User B must not be permitted to delete User A's report"
+
+
+def test_whatsapp_otp_send_and_verify_flow(client):
+    send_resp = client.post(
+        "/api/v1/auth/otp/send",
+        json={"phone": "(555) 019-2834", "country_code": "+1", "channel": "whatsapp"},
+    )
+    assert send_resp.status_code == 200
+    payload = send_resp.json()
+    assert payload["channel"] == "whatsapp"
+    assert len(payload["otp_preview"]) == 6
+    assert payload["otp_preview"].isdigit()
+    assert payload["whatsapp_message_id"]
+
+    # Bad OTP rejected
+    bad_verify = client.post(
+        "/api/v1/auth/otp/verify",
+        json={"phone": "(555) 019-2834", "country_code": "+1", "channel": "whatsapp", "otp": "000000"},
+    )
+    assert bad_verify.status_code == 400
+
+    # Valid OTP succeeds and returns bearer token
+    ok_verify = client.post(
+        "/api/v1/auth/otp/verify",
+        json={
+            "phone": "(555) 019-2834",
+            "country_code": "+1",
+            "channel": "whatsapp",
+            "otp": payload["otp_preview"],
+        },
+    )
+    assert ok_verify.status_code == 200
+    token_payload = ok_verify.json()
+    assert "access_token" in token_payload
+    assert token_payload["token_type"] == "bearer"
