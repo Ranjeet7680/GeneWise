@@ -54,9 +54,14 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
       </AuthProvider>
     );
 
-    // Quick switch to Patient, then customize display name
-    fireEvent.click(screen.getByRole("button", { name: /Patient/i }));
-    const phoneInput = screen.getByPlaceholderText("(555) 019-2834") as HTMLInputElement;
+    // Confirm removed UI sections (Quick Role Switcher, 3-step stepper, Biometric button) are not rendered
+    expect(screen.queryByText(/QUICK CLINICAL ROLE SWITCHER/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sign In with Biometric Passkey/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/1\. Phone/i)).not.toBeInTheDocument();
+
+    // Update mobile number and customize dashboard greeting name
+    const phoneInput = screen.getByPlaceholderText(/Enter mobile number/i) as HTMLInputElement;
+    fireEvent.change(phoneInput, { target: { value: "(555) 019-8822" } });
     expect(phoneInput.value).toContain("8822");
 
     // Set custom dashboard greeting name
@@ -128,6 +133,9 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
 
     fireEvent.click(whatsappBtn);
     expect(screen.getByText(/Meta Cloud API Ready/i)).toBeInTheDocument();
+
+    const phoneInput = screen.getByPlaceholderText(/Enter mobile number/i) as HTMLInputElement;
+    fireEvent.change(phoneInput, { target: { value: "7992313898" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Send 6-Digit OTP Code/i }));
 

@@ -6,26 +6,20 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   CheckCircle2,
-  Copy,
   Dna,
   ExternalLink,
   Eye,
   EyeOff,
-  Fingerprint,
   KeyRound,
   Loader2,
   Lock,
   MessageSquare,
-  Phone,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Stethoscope,
-  User as UserIcon,
 } from "lucide-react";
 import MediPredictLogo from "@/components/MediPredictLogo";
 import WorkspaceTransitionLoader from "@/components/WorkspaceTransitionLoader";
@@ -119,7 +113,6 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isBiometricLoading, setIsBiometricLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Consent Checkboxes (Create Account Mode)
@@ -133,8 +126,8 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
   const [whatsappMessageId, setWhatsappMessageId] = useState<string | null>(null);
   const [whatsappDeepLink, setWhatsappDeepLink] = useState<string | null>(null);
   const [phoneDisplayName, setPhoneDisplayName] = useState("");
-  const [countryCode, setCountryCode] = useState("+1");
-  const [phoneNumber, setPhoneNumber] = useState("(555) 019-2834");
+  const [countryCode, setCountryCode] = useState("+91");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneStep, setPhoneStep] = useState<"phone" | "otp" | "loading">("phone");
   const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [otpStatusMessage, setOtpStatusMessage] = useState<string>("");
@@ -200,22 +193,7 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
     }, 1480);
   };
 
-  // Quick Preset Helper
-  const fillRole = (role: RoleType) => {
-    const preset = ROLE_PRESETS[role];
-    sound.playClick();
-    setSelectedRole(role);
-    setEmail(preset.email);
-    setPassword("MedicalAI2026!");
-    setCountryCode(preset.country);
-    setPhoneNumber(preset.phone);
-    setPhoneStep("phone");
-    setOtpDigits(["", "", "", "", "", ""]);
-    setIsSuccess(false);
-    setError(null);
-  };
-
-  // Trigger Carrier SMS & OTP Flow
+  // Trigger Carrier SMS & WhatsApp OTP Flow
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const cleanedDigits = phoneNumber.replace(/\D/g, "");
@@ -401,38 +379,6 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
     }
   };
 
-  const handleBiometricAuth = async () => {
-    sound.playPop();
-    setIsBiometricLoading(true);
-    setError(null);
-    try {
-      await new Promise((r) => setTimeout(r, 550));
-      const preset = ROLE_PRESETS[selectedRole];
-      const loggedResult = await login(email || preset.email, "MedicalAI2026!", {
-        skipRedirect: true,
-      });
-      if ("mfa_required" in loggedResult && loggedResult.mfa_required) {
-        setMfaChallenge({ required: true, token: loggedResult.mfa_token });
-        setLoginMethod("password");
-        return;
-      }
-      const loggedUser = loggedResult as any;
-      sound.playSuccess();
-      launchDashboardTransition({
-        mode: "biometric",
-        userName: loggedUser.full_name,
-        userRole: loggedUser.role,
-        phone: loggedUser.phone,
-        avatarUrl: loggedUser.avatar_url,
-        avatarColor: loggedUser.avatar_color,
-      });
-    } catch {
-      setError("Biometric verification failed.");
-    } finally {
-      setIsBiometricLoading(false);
-    }
-  };
-
   const handlePasteOtp = (e: React.ClipboardEvent) => {
     const pasteData = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
     if (pasteData.length === 6) {
@@ -448,8 +394,6 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
     const s = sec % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
-
-  const phonePipelineStepIndex = phoneStep === "phone" ? 0 : phoneStep === "otp" ? 1 : 2;
 
   return (
     <>
@@ -773,52 +717,6 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
               {/* MODE 2: LOG IN FORM */}
               {activeTab === "login" && (
                 <div className="space-y-4 text-xs animate-in fade-in">
-                  {/* Quick Clinical Role Switcher (Crisp Lucide Icons, Zero Emojis) */}
-                  <div className="p-3 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200/60 dark:border-teal-900/40 space-y-2">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      <span>QUICK CLINICAL ROLE SWITCHER:</span>
-                      <span className="font-mono text-teal-800 dark:text-teal-300">INSTANT DEMO</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => fillRole("clinician")}
-                        className={`p-2 rounded-xl border text-[11px] font-semibold text-center flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
-                          selectedRole === "clinician"
-                            ? "bg-white dark:bg-[#14262f] border-teal-500 text-teal-800 dark:text-teal-300 ring-1 ring-teal-500/20"
-                            : "bg-white/70 dark:bg-[#14262f]/70 border-border text-foreground hover:border-teal-500/40"
-                        }`}
-                      >
-                        <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
-                        <span>Clinician</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => fillRole("patient")}
-                        className={`p-2 rounded-xl border text-[11px] font-semibold text-center flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
-                          selectedRole === "patient"
-                            ? "bg-white dark:bg-[#14262f] border-emerald-500 text-emerald-800 dark:text-emerald-300 ring-1 ring-emerald-500/20"
-                            : "bg-white/70 dark:bg-[#14262f]/70 border-border text-foreground hover:border-emerald-500/40"
-                        }`}
-                      >
-                        <UserIcon className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Patient</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => fillRole("admin")}
-                        className={`p-2 rounded-xl border text-[11px] font-semibold text-center flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
-                          selectedRole === "admin"
-                            ? "bg-white dark:bg-[#14262f] border-blue-500 text-blue-800 dark:text-blue-300 ring-1 ring-blue-500/20"
-                            : "bg-white/70 dark:bg-[#14262f]/70 border-border text-foreground hover:border-blue-500/40"
-                        }`}
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Admin</span>
-                      </button>
-                    </div>
-                  </div>
-
                   {/* Method Sub-toggle */}
                   <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-low/80 dark:bg-[#0c181d] border border-border/70 text-xs">
                     <button
@@ -855,51 +753,9 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
                     </button>
                   </div>
 
-                  {/* Phone -> OTP -> Animated Loading -> Dashboard Flow */}
+                  {/* Phone -> OTP -> Dashboard Flow */}
                   {loginMethod === "phone" && (
                     <div className="space-y-4">
-                      {/* 3-Stage Phone Auth Progress Stepper */}
-                      <div className="p-2.5 rounded-xl bg-surface-low/80 dark:bg-[#0c181d] border border-border/80">
-                        <div className="flex items-center justify-between text-[10px] font-bold tracking-wide">
-                          <span
-                            className={`flex items-center gap-1 ${
-                              phonePipelineStepIndex >= 0 ? "text-teal-700 dark:text-teal-300" : "text-muted-foreground"
-                            }`}
-                          >
-                            <Phone className="w-3 h-3" /> 1. Phone
-                          </span>
-                          <span
-                            className={`flex items-center gap-1 ${
-                              phonePipelineStepIndex >= 1 ? "text-teal-700 dark:text-teal-300" : "text-muted-foreground"
-                            }`}
-                          >
-                            <KeyRound className="w-3 h-3" /> 2. SMS OTP
-                          </span>
-                          <span
-                            className={`flex items-center gap-1 ${
-                              phonePipelineStepIndex >= 2 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
-                            }`}
-                          >
-                            <Sparkles className="w-3 h-3" /> 3. Dashboard
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
-                          <div
-                            className="h-full bg-gradient-to-r from-[#004d47] to-[#10b981] rounded-full transition-all duration-500"
-                            style={{
-                              width:
-                                phonePipelineStepIndex === 0
-                                  ? "33%"
-                                  : phonePipelineStepIndex === 1
-                                  ? isSuccess
-                                    ? "88%"
-                                    : "66%"
-                                  : "100%",
-                            }}
-                          />
-                        </div>
-                      </div>
-
                       {phoneStep === "phone" ? (
                         <form onSubmit={handleSendOtp} className="space-y-3.5 animate-in fade-in">
                           {/* Delivery Channel Selector: WhatsApp Cloud API vs Encrypted SMS */}
@@ -947,14 +803,9 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
                           </div>
 
                           <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                              <label className="font-bold text-[11px] uppercase tracking-wider text-muted-foreground">
-                                AUTHORIZED MOBILE NUMBER
-                              </label>
-                              <span className="text-[10px] font-mono text-teal-700 dark:text-teal-300 capitalize">
-                                Role: {selectedRole}
-                              </span>
-                            </div>
+                            <label className="font-bold text-[11px] uppercase tracking-wider text-muted-foreground block">
+                              MOBILE NUMBER
+                            </label>
                             <div className="flex gap-2">
                               <select
                                 aria-label="Country code"
@@ -973,7 +824,7 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
                                 required
                                 value={phoneNumber}
                                 onChange={(e) => setPhoneNumber(e.target.value)}
-                                placeholder="(555) 019-2834"
+                                placeholder="Enter mobile number"
                                 className="min-w-0 flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-surface-low dark:bg-[#0c181d] text-foreground text-xs focus:ring-1 focus:ring-teal-600 font-mono"
                               />
                             </div>
@@ -1016,20 +867,6 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
                                 <ArrowRight className="w-4 h-4" />
                               </>
                             )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={handleBiometricAuth}
-                            disabled={isBiometricLoading}
-                            className="w-full py-2.5 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 hover:bg-teal-100/50 text-teal-900 dark:text-teal-200 font-semibold text-xs transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
-                          >
-                            <Fingerprint className="w-4 h-4 text-teal-600" />
-                            <span>
-                              {isBiometricLoading
-                                ? "Verifying Passkey..."
-                                : "Sign In with Biometric Passkey / Touch ID"}
-                            </span>
                           </button>
                         </form>
                       ) : (
@@ -1309,18 +1146,6 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
                               <ArrowRight className="w-4 h-4" />
                             </>
                           )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleBiometricAuth}
-                          disabled={isBiometricLoading}
-                          className="w-full py-2.5 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 hover:bg-teal-100/50 text-teal-900 dark:text-teal-200 font-semibold text-xs transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
-                        >
-                          <Fingerprint className="w-4 h-4 text-teal-600" />
-                          <span>
-                            {isBiometricLoading ? "Verifying..." : "Sign In with Biometric Passkey / Touch ID"}
-                          </span>
                         </button>
                       </form>
                     )
