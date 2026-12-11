@@ -21,7 +21,6 @@ import {
   Pause,
   Play,
   Plus,
-  ShieldAlert,
   ShieldCheck,
   Sliders,
   Sparkles,
@@ -31,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import LandingResearchTeamSection from "@/components/LandingResearchTeamSection";
+import { InstitutionalFooter } from "@/components/AppFooter";
 import { useAuth } from "@/lib/auth";
 import { sound } from "@/lib/sound";
 
@@ -1610,77 +1610,7 @@ export default function LandingPage() {
       </section>
 
       {/* Institutional Multi-Column Footer */}
-      <footer className="relative z-10 mt-auto border-t border-border bg-white/95 dark:bg-[#111f26]/95 backdrop-blur-md text-muted-foreground text-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {/* Column 1: Governance */}
-            <div className="space-y-3">
-              <p className="font-bold uppercase tracking-wider text-foreground text-[11px]">
-                GOVERNANCE
-              </p>
-              <ul className="space-y-2 text-xs">
-                <li><Link href="/governance/privacy-charter" className="hover:text-foreground transition-colors">Privacy Charter</Link></li>
-                <li><Link href="/governance/terms" className="hover:text-foreground transition-colors">Terms of Educational Use</Link></li>
-                <li><Link href="/governance/zero-sale-pledge" className="hover:text-foreground transition-colors">Zero-Sale Pledge</Link></li>
-              </ul>
-            </div>
-
-            {/* Column 2: Data Lineage */}
-            <div className="space-y-3">
-              <p className="font-bold uppercase tracking-wider text-foreground text-[11px]">
-                DATA LINEAGE
-              </p>
-              <ul className="space-y-2 text-xs">
-                <li><Link href="/data-lineage?source=kaggle" className="hover:text-foreground transition-colors">Kaggle Genomic Hub</Link></li>
-                <li><Link href="/data-lineage?source=clinvar" className="hover:text-foreground transition-colors">NCBI ClinVar Citations</Link></li>
-                <li><Link href="/data-lineage?source=orphanet" className="hover:text-foreground transition-colors">Orphanet Database</Link></li>
-              </ul>
-            </div>
-
-            {/* Column 3: Clinical Support */}
-            <div className="space-y-3">
-              <p className="font-bold uppercase tracking-wider text-foreground text-[11px]">
-                CLINICAL SUPPORT
-              </p>
-              <ul className="space-y-2 text-xs">
-                <li><Link href="/clinical-support/find-counselor" className="hover:text-foreground transition-colors">Find a Genetic Counselor</Link></li>
-                <li><Link href="/clinical-support/discussion-prep" className="hover:text-foreground transition-colors">Doctor Discussion Prep</Link></li>
-                <li><Link href="/clinical-support/scientific-faq" className="hover:text-foreground transition-colors">Scientific FAQ</Link></li>
-              </ul>
-            </div>
-
-            {/* Column 4: Emergency Care */}
-            <div className="space-y-3">
-              <p className="font-bold uppercase tracking-wider text-red-600 dark:text-red-400 text-[11px] flex items-center gap-1">
-                <ShieldAlert className="w-3.5 h-3.5" /> EMERGENCY CARE
-              </p>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                In case of acute symptoms or sudden clinical crisis, do not consult this portal. Contact local emergency services (e.g. 911 or local healthcare dispatcher) immediately.
-              </p>
-            </div>
-          </div>
-
-          {/* Bottom Bar */}
-          <div className="pt-8 mt-8 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
-            <div className="flex flex-wrap items-center gap-3">
-              <p>
-                <strong className="text-foreground">GeneWise</strong> • Clinical-grade genetics literacy
-              </p>
-              <span className="text-border">•</span>
-              <Link
-                href="/documentation"
-                className="font-bold text-teal-700 dark:text-teal-300 hover:underline inline-flex items-center gap-1"
-              >
-                <span>Open Public Documentary Library</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-            <p>
-              © 2025 GeneWise. HIPAA &amp; GDPR Aligned
-            </p>
-          </div>
-        </div>
-      </footer>
+      <InstitutionalFooter className="mt-auto" />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import React from "react";
 import type { Metadata, Viewport } from "next";
 import { AuthProvider } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
+import AppFooter from "@/components/AppFooter";
 import MobileBottomNav from "@/components/MobileBottomNav";
 
 export const viewport: Viewport = {
@@ -64,6 +65,7 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             {children}
+            <AppFooter />
             <MobileBottomNav />
           </AuthProvider>
         </ThemeProvider>

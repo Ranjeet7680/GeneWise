@@ -5,18 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  Award,
   Bell,
   BookOpen,
   BrainCircuit,
-  CheckCircle2,
   ChevronDown,
   Cpu,
   Dna,
   FileText,
-  FlaskConical,
   FolderHeart,
-  GraduationCap,
   HeartPulse,
   LayoutDashboard,
   LineChart,
@@ -33,7 +29,6 @@ import {
   Search,
   X,
   Compass,
-  Users,
 } from "lucide-react";
 import { sound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
@@ -60,19 +55,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, keywords: "home overview vitals summary" },
       { href: "/family-genetics", label: "Family Genetics & Risk", icon: Activity, badge: "ACMG", keywords: "family genetics risk assessment carrier screening pedigree visualizer clinical decision support cds acmg clinvar" },
       { href: "/clinician", label: "Clinician Queue", icon: Stethoscope, badge: "MD", keywords: "doctor queue triage reviews" },
-      { href: "/clinical-support/find-counselor", label: "Genetic Counseling", icon: Users, badge: "Telehealth", keywords: "counseling counselor appointment" },
     ],
   },
   {
     id: "academy",
-    title: "Genomics Academy & Labs",
+    title: "Genetics & Education",
     items: [
       { href: "/genetics", label: "Genes & Genetics Explorer", icon: Dna, badge: "Catalog", keywords: "genes genetics variants clinvar omim dna mutations" },
       { href: "/diseases", label: "Disease & Genetics Explorer", icon: Microscope, badge: "Curated", keywords: "diseases cystic fibrosis marfan hemophilia conditions" },
-      { href: "/academy", label: "Academy Hub", icon: GraduationCap, badge: "Curriculum", keywords: "academy courses lessons learning" },
-      { href: "/academy/labs", label: "Virtual Genetics Labs", icon: FlaskConical, badge: "10 Labs", keywords: "labs simulation punnett karyotype pedigree" },
-      { href: "/academy/my-courses", label: "My Certificates & Progress", icon: Award, badge: "Certs", keywords: "certificates credentials exams my courses" },
-      { href: "/verify-certificate", label: "Public Certificate Registry", icon: CheckCircle2, keywords: "verify registry credential check validation" },
       { href: "/risk-education", label: "Genetics Education Center", icon: BookOpen, keywords: "education interactive guides risk" },
     ],
   },
@@ -82,7 +72,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/assistant", label: "AI Medical Assistant", icon: MessageSquare, badge: "AI", keywords: "chat assistant clinical query" },
       { href: "/assistant/voice", label: "Live Voice Assistant", icon: Radio, badge: "Live", keywords: "voice audio speech realtime" },
-      { href: "/clinical-support/discussion-prep", label: "Doctor Discussion Prep", icon: FileText, keywords: "prep questions visit summary" },
       { href: "/clinical-support/scientific-faq", label: "Scientific & Clinical FAQ", icon: Compass, keywords: "faq questions evidence answers" },
     ],
   },
@@ -181,6 +170,18 @@ export default function AppSidebar() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isCollapsed]);
+
+  // Keep global CSS offset in sync with fixed sidebar width so workspace footers align cleanly
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.style.setProperty(
+      "--app-sidebar-width",
+      isCollapsed ? "4rem" : "19.5rem"
+    );
+    return () => {
+      document.documentElement.style.removeProperty("--app-sidebar-width");
+    };
   }, [isCollapsed]);
 
   const toggleSidebar = () => {

@@ -24,6 +24,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import MediPredictLogo from "@/components/MediPredictLogo";
+import { InstitutionalFooter } from "@/components/AppFooter";
 import { useAuth } from "@/lib/auth";
 import { sound } from "@/lib/sound";
 import { useTheme } from "@/lib/theme";
@@ -502,47 +503,12 @@ export default function PublicDocShell({
       </div>
 
       {/* Institutional Public Footer */}
-      <footer className="relative z-10 mt-12 border-t border-border bg-white/95 dark:bg-[#111f26]/95 backdrop-blur-md text-muted-foreground text-xs print:hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {PUBLIC_DOC_SECTIONS.map((sec) => (
-              <div key={sec.id} className="space-y-3">
-                <p className="font-bold uppercase tracking-wider text-foreground text-[11px]">
-                  {sec.label}
-                </p>
-                <ul className="space-y-2 text-xs">
-                  {sec.items.map((item) => (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className="hover:text-teal-700 dark:hover:text-teal-300 transition-colors"
-                      >
-                        {item.title}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-
-            <div className="space-y-3">
-              <p className="font-bold uppercase tracking-wider text-red-600 dark:text-red-400 text-[11px] flex items-center gap-1">
-                <ShieldAlert className="w-3.5 h-3.5" /> EMERGENCY CARE
-              </p>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                In case of acute symptoms or sudden clinical crisis, do not consult this portal. Contact local emergency services (e.g. 911 or local healthcare dispatcher) immediately.
-              </p>
-            </div>
-          </div>
-
-          <div className="pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
-            <p>
-              <strong className="text-foreground">GeneWise</strong> • Clinical-grade genetics literacy &amp; Open Documentation
-            </p>
-            <p>© 2025 GeneWise. HIPAA &amp; GDPR Aligned</p>
-          </div>
-        </div>
-      </footer>
+      <InstitutionalFooter
+        className="mt-12 print:hidden"
+        containerClassName="py-10"
+        showDocLibraryLink={false}
+        tagline="Clinical-grade genetics literacy & Open Documentation"
+      />
     </div>
   );
 }
