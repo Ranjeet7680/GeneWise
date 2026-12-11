@@ -88,7 +88,6 @@ export default function ProfileSettingsPage() {
   const [showPhoneVerifyBox, setShowPhoneVerifyBox] = useState(false);
   const [phoneOtpStep, setPhoneOtpStep] = useState<"idle" | "sent">("idle");
   const [phoneOtpCode, setPhoneOtpCode] = useState<string[]>(["", "", "", "", "", ""]);
-  const [previewOtp, setPreviewOtp] = useState("");
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpShake, setOtpShake] = useState(false);
@@ -231,40 +230,22 @@ export default function ProfileSettingsPage() {
     sound.playClick();
 
     try {
-      const res = await api.sendPhoneOTP({ phone: phoneInput.trim() });
-      const code = res?.otp_preview || "772419";
-      setPreviewOtp(code);
+      await api.sendPhoneOTP({ phone: phoneInput.trim(), channel: "whatsapp" });
       setPhoneOtpStep("sent");
       setPhoneOtpCode(["", "", "", "", "", ""]);
       sound.playPop();
       setTimeout(() => otpRefs.current[0]?.focus(), 100);
-    } catch {
-      setPreviewOtp("772419");
-      setPhoneOtpStep("sent");
+    } catch (err: any) {
+      setError(err?.message || "Failed to send verification code.");
     } finally {
       setIsSendingOtp(false);
     }
   };
 
-  const handleAutoFillInlineOtp = () => {
-    const code = previewOtp || "772419";
-    sound.playPop();
-    const digits = code.split("").slice(0, 6);
-    setPhoneOtpCode(digits);
-    setTimeout(() => handleConfirmInlinePhoneOtp(code), 350);
-  };
-
   const handleConfirmInlinePhoneOtp = async (overrideCode?: string) => {
     const code = overrideCode || phoneOtpCode.join("");
     if (code.length < 6) {
-      setError("Enter the 6-digit SMS code sent to your mobile number.");
-      return;
-    }
-    if (previewOtp && code !== previewOtp && code !== "123456") {
-      sound.playAlert();
-      setOtpShake(true);
-      setError(`Code mismatch. Check the SMS preview (${previewOtp}).`);
-      setTimeout(() => setOtpShake(false), 500);
+      setError("Enter the 6-digit verification code sent to your mobile number.");
       return;
     }
 
@@ -275,9 +256,12 @@ export default function ProfileSettingsPage() {
       sound.playSuccess();
       setShowPhoneVerifyBox(false);
       setPhoneOtpStep("idle");
-      setMessage(`Verified and bound ${phoneInput.trim()} via SMS OTP.`);
-    } catch {
-      setError("Failed to bind verified phone number.");
+      setMessage(`Verified and bound ${phoneInput.trim()} via WhatsApp OTP.`);
+    } catch (err: any) {
+      sound.playAlert();
+      setOtpShake(true);
+      setError(err?.message || "Invalid or expired verification code.");
+      setTimeout(() => setOtpShake(false), 500);
     } finally {
       setIsVerifyingOtp(false);
     }
@@ -816,19 +800,8 @@ export default function ProfileSettingsPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 text-teal-900 dark:text-teal-200 font-semibold">
                           <MessageSquare className="w-3.5 h-3.5 text-teal-600" />
-                          <span>SMS Code:</span>
-                          <strong className="font-mono tracking-wider text-teal-700 dark:text-teal-300">
-                            {previewOtp}
-                          </strong>
+                          <span>Enter the 6-digit OTP sent to {phoneInput.trim()}</span>
                         </span>
-                        <button
-                          type="button"
-                          onClick={handleAutoFillInlineOtp}
-                          className="px-2.5 py-1 rounded-md bg-teal-600 text-white text-[10px] font-bold hover:bg-teal-700 inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Sparkles className="w-3 h-3" />
-                          <span>Auto-Fill & Bind</span>
-                        </button>
                       </div>
 
                       <div

@@ -93,6 +93,8 @@ def test_idor_protection(client):
 
 
 def test_whatsapp_otp_send_and_verify_flow(client):
+    from app.api.v1.auth import ACTIVE_PHONE_OTPS
+
     send_resp = client.post(
         "/api/v1/auth/otp/send",
         json={"phone": "(555) 019-2834", "country_code": "+1", "channel": "whatsapp"},
@@ -100,11 +102,14 @@ def test_whatsapp_otp_send_and_verify_flow(client):
     assert send_resp.status_code == 200
     payload = send_resp.json()
     assert payload["channel"] == "whatsapp"
-    assert len(payload["otp_preview"]) == 6
-    assert payload["otp_preview"].isdigit()
+    assert payload.get("otp_preview") is None
     assert payload["whatsapp_message_id"]
 
-    # Bad OTP rejected
+    stored_otp = ACTIVE_PHONE_OTPS["15550192834"]["otp"]
+    assert len(stored_otp) == 6
+    assert stored_otp.isdigit()
+
+    # Bad OTP rejected (and no hardcoded 123456 bypass accepted)
     bad_verify = client.post(
         "/api/v1/auth/otp/verify",
         json={"phone": "(555) 019-2834", "country_code": "+1", "channel": "whatsapp", "otp": "000000"},
@@ -118,7 +123,7 @@ def test_whatsapp_otp_send_and_verify_flow(client):
             "phone": "(555) 019-2834",
             "country_code": "+1",
             "channel": "whatsapp",
-            "otp": payload["otp_preview"],
+            "otp": stored_otp,
         },
     )
     assert ok_verify.status_code == 200

@@ -29,7 +29,7 @@ function AuthStateHarness() {
       >
         Customize Account
       </button>
-      <button onClick={() => verifyAndBindPhone("+91 9811122334", "772419")}>Bind Verified Phone</button>
+      <button onClick={() => verifyAndBindPhone("+91 9811122334", "482913")}>Bind Verified Phone</button>
       <button onClick={() => resetWorkspaceDefaults()}>Reset Brand</button>
     </div>
   );
@@ -178,13 +178,22 @@ describe("Account System, Profile Settings, Avatar & Workspace Logo Brand Custom
     expect(savedBrand.name).toBe("Apollo Genomics Studio");
     expect(savedBrand.logoKey).toBe("dna");
 
-    // Inline SMS verification inside profile
+    // Inline OTP verification inside profile (manual 6-digit entry without autofill or sample OTP)
     fireEvent.click(screen.getByRole("button", { name: /Verify via SMS OTP/i }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Auto-Fill & Bind/i })).toBeInTheDocument();
+      expect(screen.getByText(/Enter the 6-digit OTP sent to/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /Auto-Fill & Bind/i })).not.toBeInTheDocument();
+
+    const otpInputs = screen
+      .getAllByRole("textbox")
+      .filter((el) => (el as HTMLInputElement).maxLength === 1);
+    expect(otpInputs.length).toBe(6);
+    ["4", "8", "2", "9", "1", "3"].forEach((digit, idx) => {
+      fireEvent.change(otpInputs[idx], { target: { value: digit } });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Auto-Fill & Bind/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm OTP/i }));
     await waitFor(
       () => {
         expect(screen.getByText(/Verified and bound/i)).toBeInTheDocument();

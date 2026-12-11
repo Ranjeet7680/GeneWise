@@ -63,17 +63,19 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
     const nameOverride = screen.getByPlaceholderText(/Leave blank for/i);
     fireEvent.change(nameOverride, { target: { value: "Ranjeet Test User" } });
 
-    // Disable auto-fill briefly so we can assert manual wrong OTP validation + SMS Auto-Fill
-    const autoFillToggle = screen.getByRole("checkbox");
-    fireEvent.click(autoFillToggle);
-    expect(autoFillToggle).not.toBeChecked();
+    // Confirm no sample OTP / autofill checkbox exists
+    expect(screen.queryByText(/Auto-fill SMS code/i)).not.toBeInTheDocument();
 
     // Send 6-Digit OTP
     fireEvent.click(screen.getByRole("button", { name: /Send 6-Digit OTP Code/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Enter 6-Digit Verification Code")).toBeInTheDocument();
+      expect(screen.getByText(/WhatsApp OTP Sent/i)).toBeInTheDocument();
     });
+
+    // Ensure no Auto-Fill button or preview OTP is exposed
+    expect(screen.queryByRole("button", { name: /Auto-Fill/i })).not.toBeInTheDocument();
 
     // Type an incorrect 6-digit code ("000000") and verify shake / mismatch feedback
     for (let i = 1; i <= 6; i++) {
@@ -85,8 +87,12 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
       expect(screen.getByText(/Verification code mismatch/i)).toBeInTheDocument();
     });
 
-    // Now click 1-tap Auto-Fill -> plays OTP pop -> triggers WorkspaceTransitionLoader -> redirects to /dashboard
-    fireEvent.click(screen.getByRole("button", { name: /Auto-Fill/i }));
+    // Type a manually entered valid 6-digit OTP -> triggers WorkspaceTransitionLoader -> redirects to /dashboard
+    const manualDigits = ["4", "8", "2", "9", "1", "3"];
+    for (let i = 1; i <= 6; i++) {
+      const box = screen.getByLabelText(`OTP digit ${i}`);
+      fireEvent.change(box, { target: { value: manualDigits[i - 1] } });
+    }
 
     await waitFor(
       () => {
@@ -108,7 +114,7 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
     expect(savedUser.phone_verified).toBe(true);
   });
 
-  it("supports WhatsApp Business Cloud API OTP delivery channel toggle and displays WhatsApp OTP banner", async () => {
+  it("supports WhatsApp Business Cloud API OTP delivery channel toggle without exposing sample OTP", async () => {
     render(
       <AuthProvider>
         <AuthPortal initialTab="login" />
@@ -123,14 +129,13 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
     fireEvent.click(whatsappBtn);
     expect(screen.getByText(/Meta Cloud API Ready/i)).toBeInTheDocument();
 
-    // Disable auto-fill so we can verify WhatsApp banner before redirect
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /Send 6-Digit OTP Code/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/WhatsApp OTP:/i)).toBeInTheDocument();
+      expect(screen.getByText(/WhatsApp OTP Sent/i)).toBeInTheDocument();
       expect(screen.getByText(/Gateway: WhatsApp Business Cloud API/i)).toBeInTheDocument();
     });
+    expect(screen.queryByRole("button", { name: /Auto-Fill/i })).not.toBeInTheDocument();
   });
 
   it("validates mandatory ethical checkboxes on Create Account and allows full signup to /dashboard", async () => {

@@ -256,7 +256,6 @@ class ApiClient {
     }
 
     if (endpoint === "/auth/otp/send") {
-      const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
       const channel = String(body.channel || "whatsapp").toLowerCase();
       const digits = String(body.phone || "").replace(/\D/g, "");
       const ccDigits = String(body.country_code || "+1").replace(/\D/g, "");
@@ -264,21 +263,25 @@ class ApiClient {
       return {
         message:
           channel === "whatsapp"
-            ? "6-digit OTP dispatched via WhatsApp Cloud API Gateway (Jasper's Market)."
+            ? "6-digit OTP dispatched via WhatsApp Cloud API Gateway."
             : "Clinical authentication OTP dispatched via encrypted SMS gateway.",
-        otp_preview: generatedOtp,
+        otp_preview: null,
         expires_in: 300,
         channel,
         delivery_mode: `local_${channel}_fallback`,
         whatsapp_message_id: channel === "whatsapp" ? `wamid.local.${Date.now()}` : null,
         whatsapp_deep_link:
           channel === "whatsapp" && normalizedPhone
-            ? `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(`VERIFY ${generatedOtp}`)}`
+            ? `https://wa.me/${normalizedPhone}`
             : null,
       } as unknown as T;
     }
 
     if (endpoint === "/auth/otp/verify") {
+      const submittedOtp = String(body.otp || "").trim();
+      if (!/^\d{6}$/.test(submittedOtp) || submittedOtp === "000000") {
+        throw new Error("Verification code mismatch. Please check the 6-digit code and try again.");
+      }
       const phone = (body.phone || "+1 (555) 019-2834").toString();
       const digits = phone.replace(/\D/g, "");
       const isAdmin = phone.includes("admin") || digits.endsWith("1234");

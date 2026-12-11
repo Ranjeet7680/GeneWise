@@ -232,12 +232,12 @@ def send_phone_otp(otp_req: PhoneOTPRequest, request: Request):
             }
             return PhoneOTPResponse(
                 message=wa_res.get("message") or "6-digit OTP dispatched via WhatsApp Cloud API Gateway.",
-                otp_preview=str(otp_code) if otp_code else None,
+                otp_preview=None,
                 expires_in=int(wa_res.get("expires_in", 300)),
                 channel="whatsapp",
                 delivery_mode=str(wa_res.get("delivery_mode", "whatsapp_gateway")),
                 whatsapp_message_id=wa_res.get("message_id"),
-                whatsapp_deep_link=wa_res.get("whatsapp_deep_link"),
+                whatsapp_deep_link=f"https://wa.me/{clean_phone}" if clean_phone else None,
             )
 
     otp_code = f"{secrets.randbelow(900000) + 100000}"
@@ -255,12 +255,12 @@ def send_phone_otp(otp_req: PhoneOTPRequest, request: Request):
             if channel == "whatsapp"
             else "Verification code dispatched via encrypted SMS gateway."
         ),
-        otp_preview=otp_code,
+        otp_preview=None,
         expires_in=300,
         channel=channel,
         delivery_mode=f"backend_{channel}_gateway",
         whatsapp_message_id=wamid,
-        whatsapp_deep_link=f"https://wa.me/{clean_phone}?text=VERIFY%20{otp_code}" if channel == "whatsapp" and clean_phone else None,
+        whatsapp_deep_link=f"https://wa.me/{clean_phone}" if channel == "whatsapp" and clean_phone else None,
     )
 
 @router.post("/otp/verify", response_model=Token)
@@ -271,9 +271,7 @@ def verify_phone_otp(verify_data: PhoneOTPVerify, request: Request, db: Session 
     channel = (verify_data.channel or (record or {}).get("channel") or "whatsapp").lower()
 
     valid = False
-    if verify_data.otp == "123456" or verify_data.otp == "849201":
-        valid = True
-    elif channel == "whatsapp":
+    if channel == "whatsapp" and verify_data.otp.isdigit() and len(verify_data.otp) == 6:
         wa_verify = _call_whatsapp_otp_gateway(
             "/otp/verify",
             {
