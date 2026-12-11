@@ -122,7 +122,7 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
 
   // Phone & OTP States (Login Mode)
   const [loginMethod, setLoginMethod] = useState<"phone" | "password">("phone");
-  const [otpChannel, setOtpChannel] = useState<"whatsapp" | "sms">("whatsapp");
+  const otpChannel = "whatsapp" as const;
   const [whatsappMessageId, setWhatsappMessageId] = useState<string | null>(null);
   const [whatsappDeepLink, setWhatsappDeepLink] = useState<string | null>(null);
   const [phoneDisplayName, setPhoneDisplayName] = useState("");
@@ -758,49 +758,7 @@ export default function AuthPortal({ initialTab = "login" }: AuthPortalProps) {
                     <div className="space-y-4">
                       {phoneStep === "phone" ? (
                         <form onSubmit={handleSendOtp} className="space-y-3.5 animate-in fade-in">
-                          {/* Delivery Channel Selector: WhatsApp Cloud API vs Encrypted SMS */}
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <label className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground">
-                                OTP DELIVERY CHANNEL
-                              </label>
-                              <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-300">
-                                {otpChannel === "whatsapp" ? "Meta Cloud API Ready" : "Encrypted Carrier SMS"}
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-low dark:bg-[#0c181d] border border-border/80">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  sound.playClick();
-                                  setOtpChannel("whatsapp");
-                                }}
-                                className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                                  otpChannel === "whatsapp"
-                                    ? "bg-emerald-600 text-white shadow-2xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                                }`}
-                              >
-                                <MessageSquare className="w-3.5 h-3.5" />
-                                <span>WhatsApp OTP</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  sound.playClick();
-                                  setOtpChannel("sms");
-                                }}
-                                className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                                  otpChannel === "sms"
-                                    ? "bg-[#004d47] text-white shadow-2xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                                }`}
-                              >
-                                <Smartphone className="w-3.5 h-3.5" />
-                                <span>SMS OTP</span>
-                              </button>
-                            </div>
-                          </div>
+                          {/* Phone Input Group */}
 
                           <div className="space-y-1.5">
                             <label className="font-bold text-[11px] uppercase tracking-wider text-muted-foreground block">

@@ -754,9 +754,11 @@ export default function AppHeader() {
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const baseHref = item.href.split("?")[0];
-                      const active =
-                        pathname === baseHref ||
-                        (baseHref !== "/dashboard" && pathname.startsWith(`${baseHref}/`));
+                      const allHrefs = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href.split("?")[0]));
+                      const bestMatch = allHrefs
+                        .filter((h) => pathname === h || pathname.startsWith(`${h}/`))
+                        .sort((a, b) => b.length - a.length)[0];
+                      const active = baseHref === bestMatch;
                       return (
                         <Link
                           key={`${group.id}-${item.href}`}

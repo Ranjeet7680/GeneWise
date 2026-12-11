@@ -11,7 +11,6 @@ import {
   BrainCircuit,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Cpu,
   Dna,
   FileText,
@@ -20,21 +19,17 @@ import {
   GraduationCap,
   HeartPulse,
   LayoutDashboard,
-  LayoutGrid,
   LineChart,
   MessageSquare,
   Microscope,
-  Network,
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
-  Settings,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Stethoscope,
   Watch,
-  Wifi,
   Search,
   X,
   Compass,
@@ -62,11 +57,8 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "clinical",
     title: "Clinical Practice",
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/family-genetics?tab=risk", label: "Genetic Risk Assessment", icon: Activity, badge: "ACMG", keywords: "risk acmg breast colon cancer" },
-      { href: "/family-genetics?tab=carrier", label: "Carrier Screening", icon: FlaskConical, badge: "ClinVar", keywords: "carrier recessive mendelian screening" },
-      { href: "/family-genetics?tab=tree", label: "Pedigree Visualizer", icon: Network, badge: "3-Gen", keywords: "pedigree tree family history genealogy" },
-      { href: "/family-genetics?tab=cds", label: "Clinical Decision Support", icon: BrainCircuit, badge: "AI", keywords: "decision support cds ai bi-lstm" },
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, keywords: "home overview vitals summary" },
+      { href: "/family-genetics", label: "Family Genetics & Risk", icon: Activity, badge: "ACMG", keywords: "family genetics risk assessment carrier screening pedigree visualizer clinical decision support cds acmg clinvar" },
       { href: "/clinician", label: "Clinician Queue", icon: Stethoscope, badge: "MD", keywords: "doctor queue triage reviews" },
       { href: "/clinical-support/find-counselor", label: "Genetic Counseling", icon: Users, badge: "Telehealth", keywords: "counseling counselor appointment" },
     ],
@@ -113,10 +105,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/analytics", label: "Analytics & Outcomes", icon: LineChart, keywords: "analytics cohorts stats" },
       { href: "/research", label: "Evidence Library", icon: Microscope, badge: "PubMed", keywords: "pubmed literature citations studies" },
       { href: "/ml-lab", label: "Biomarker ML Studio", icon: Sparkles, badge: "Bi-LSTM", keywords: "machine learning lstm models trajectory" },
-      { href: "/notifications", label: "Notification Center", icon: Bell, keywords: "alerts notifications messages" },
-      { href: "/admin", label: "Platform Administration", icon: ShieldAlert, badge: "Admin", keywords: "admin governance security audit" },
-      { href: "/settings/profile", label: "Profile & Account Settings", icon: Settings, keywords: "settings user profile credentials" },
       { href: "/settings/privacy", label: "Privacy & Consents", icon: ShieldCheck, badge: "GINA", keywords: "privacy consent gina hipaa" },
+      { href: "/admin", label: "Platform Administration", icon: ShieldAlert, badge: "Admin", keywords: "admin governance security audit" },
     ],
   },
 ];
@@ -167,17 +157,26 @@ export default function AppSidebar() {
     }
   }, [pathname]);
 
-  // Keyboard shortcut: Ctrl + B or [ to toggle sidebar expand / collapse
+  // Keyboard shortcuts: Ctrl+B or [ toggles sidebar; Ctrl+K or / focuses search (outside inputs)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey && (e.key === "b" || e.key === "B")) || e.key === "[") {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
+
+      if ((e.ctrlKey && (e.key === "b" || e.key === "B")) || (!isTyping && e.key === "[")) {
         e.preventDefault();
         toggleSidebar();
       }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K") && !isCollapsed) {
-        e.preventDefault();
-        const input = document.getElementById("sidebar-search-input");
-        if (input) input.focus();
+      if (((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) || (!isTyping && e.key === "/")) {
+        if (!isCollapsed) {
+          e.preventDefault();
+          const input = document.getElementById("sidebar-search-input");
+          if (input) input.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -206,20 +205,23 @@ export default function AppSidebar() {
     });
   };
 
-  // Precise active link detection: checks pathname AND tab query parameters so multiple tabs never light up simultaneously
+  // Longest matching nav path prevents parent routes (e.g. /assistant, /academy) from lighting up alongside child routes
+  const activeRouteHref = useMemo(() => {
+    const currentPath = pathname || "/";
+    if (currentPath === "/") return "/dashboard";
+
+    const allHrefs = NAV_GROUPS.flatMap((g) => g.items.map((item) => item.href.split("?")[0]));
+    const matchingHrefs = allHrefs.filter(
+      (itemPath) => currentPath === itemPath || currentPath.startsWith(`${itemPath}/`)
+    );
+    if (matchingHrefs.length === 0) return "";
+    return matchingHrefs.sort((a, b) => b.length - a.length)[0];
+  }, [pathname]);
+
   const isItemActive = (href: string) => {
     const [itemPath, itemQuery] = href.split("?");
-    const currentPath = pathname;
+    if (itemPath !== activeRouteHref) return false;
 
-    if (itemPath === "/dashboard") {
-      return currentPath === "/dashboard" || currentPath === "/";
-    }
-
-    if (currentPath !== itemPath && !currentPath.startsWith(`${itemPath}/`)) {
-      return false;
-    }
-
-    // If item specifies a tab query like ?tab=risk
     if (itemQuery) {
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search || currentSearch);
@@ -232,15 +234,7 @@ export default function AppSidebar() {
       return false;
     }
 
-    // If item does NOT have a tab query, but current URL has ?tab=, do not mark base route as active
-    if (typeof window !== "undefined") {
-      const currentQuery = window.location.search || currentSearch;
-      if (currentQuery && currentQuery.includes("tab=") && itemPath === "/family-genetics") {
-        return false;
-      }
-    }
-
-    return currentPath === itemPath;
+    return true;
   };
 
   // Filter groups if search is active
@@ -249,6 +243,9 @@ export default function AppSidebar() {
     const query = searchQuery.toLowerCase().trim();
 
     return NAV_GROUPS.map((group) => {
+      if (group.title.toLowerCase().includes(query)) {
+        return group;
+      }
       const matchedItems = group.items.filter((item) => {
         return (
           item.label.toLowerCase().includes(query) ||
@@ -442,7 +439,14 @@ export default function AppSidebar() {
                               {/* Label & Badges in Expanded Mode */}
                               {!isCollapsed && (
                                 <div className="flex-1 flex items-center justify-between gap-1.5 min-w-0">
-                                  <span className="text-[12px] font-medium leading-tight truncate text-foreground/90 group-hover:text-foreground">
+                                  <span
+                                    className={cn(
+                                      "text-[12px] leading-tight truncate transition-colors",
+                                      isActive
+                                        ? "font-bold text-[#00837b] dark:text-[#2dd4bf]"
+                                        : "font-medium text-foreground/90 group-hover:text-foreground"
+                                    )}
+                                  >
                                     {item.label}
                                   </span>
                                   {item.badge && (
@@ -487,73 +491,38 @@ export default function AppSidebar() {
           )}
         </div>
 
-        {/* Pinned Bottom Status Section */}
+        {/* Compact Bottom Engine Status Bar */}
         <div
           className={cn(
             "border-t border-border/80 bg-surface-container/20 dark:bg-black/15 shrink-0 transition-all",
-            isCollapsed ? "p-2 flex flex-col items-center gap-2.5 py-3" : "p-3 space-y-2"
+            isCollapsed ? "p-2 flex flex-col items-center py-3" : "px-3 py-2.5"
           )}
         >
           {isCollapsed ? (
-            <>
-              <div
-                onMouseEnter={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setHoveredItem({
-                    label: "Clinical Decision Support",
-                    category: "Evidence-Grounded Intelligence",
-                    badge: "FastAPI",
-                    top: rect.top + rect.height / 2,
-                  });
-                }}
-                onMouseLeave={() => setHoveredItem(null)}
-                className="w-10 h-10 rounded-xl bg-surface-container/80 dark:bg-[#162732] text-muted-foreground hover:text-primary flex items-center justify-center transition-all cursor-pointer border border-border group"
-              >
-                <Microscope className="w-4 h-4 text-primary group-hover:scale-110 transition-transform" />
-              </div>
-
-              <div
-                onMouseEnter={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setHoveredItem({
-                    label: "API Mesh Active",
-                    category: "FastAPI 0.111 • Zero-Trust Enclave",
-                    badge: "93.9%",
-                    top: rect.top + rect.height / 2,
-                  });
-                }}
-                onMouseLeave={() => setHoveredItem(null)}
-                className="relative flex h-2.5 w-2.5 items-center justify-center cursor-pointer"
-                title="FastAPI 0.111 Mesh Online"
-              >
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-              </div>
-            </>
+            <div
+              onMouseEnter={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setHoveredItem({
+                  label: "API Mesh Active",
+                  category: "FastAPI 0.111 • Zero-Trust Enclave",
+                  badge: "93.9%",
+                  top: rect.top + rect.height / 2,
+                });
+              }}
+              onMouseLeave={() => setHoveredItem(null)}
+              className="relative flex h-3 w-3 items-center justify-center cursor-pointer"
+              title="FastAPI 0.111 Mesh Online"
+            >
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+            </div>
           ) : (
-            <div className="space-y-2">
-              <div className="p-2.5 rounded-xl bg-surface-container/60 dark:bg-[#162732] border border-border/70 space-y-1">
-                <div className="flex items-center justify-between text-[10px] font-bold">
-                  <span className="text-foreground flex items-center gap-1.5">
-                    <Microscope className="w-3.5 h-3.5 text-primary" />
-                    Clinical Decision Support
-                  </span>
-                  <span className="px-1.5 py-0.2 rounded text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono">
-                    AUC 0.967
-                  </span>
-                </div>
-                <p className="text-[10.5px] text-muted-foreground leading-tight">
-                  Bi-LSTM longitudinal trajectory &amp; ClinVar grounded.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between px-1 text-[10px] text-muted-foreground">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  API Mesh Active
-                </span>
-                <span className="font-mono text-[9px]">FastAPI 0.111</span>
-              </div>
+            <div className="flex items-center justify-between px-1 text-[10px] text-muted-foreground">
+              <span className="flex items-center gap-1.5 font-medium">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                API Mesh Active
+              </span>
+              <span className="font-mono text-[9px]">FastAPI 0.111</span>
             </div>
           )}
         </div>

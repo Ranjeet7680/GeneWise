@@ -119,20 +119,16 @@ describe("Phone Authentication -> SMS OTP -> Animated Loading -> Dashboard Flow"
     expect(savedUser.phone_verified).toBe(true);
   });
 
-  it("supports WhatsApp Business Cloud API OTP delivery channel toggle without exposing sample OTP", async () => {
+  it("sends WhatsApp Business Cloud API OTP without channel toggle or exposing sample OTP", async () => {
     render(
       <AuthProvider>
         <AuthPortal initialTab="login" />
       </AuthProvider>
     );
 
-    const whatsappBtn = screen.getByRole("button", { name: /WhatsApp OTP/i });
-    const smsBtn = screen.getByRole("button", { name: /SMS OTP/i });
-    expect(whatsappBtn).toBeInTheDocument();
-    expect(smsBtn).toBeInTheDocument();
-
-    fireEvent.click(whatsappBtn);
-    expect(screen.getByText(/Meta Cloud API Ready/i)).toBeInTheDocument();
+    expect(screen.queryByText(/OTP DELIVERY CHANNEL/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /SMS OTP/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Meta Cloud API Ready/i)).not.toBeInTheDocument();
 
     const phoneInput = screen.getByPlaceholderText(/Enter mobile number/i) as HTMLInputElement;
     fireEvent.change(phoneInput, { target: { value: "7992313898" } });
